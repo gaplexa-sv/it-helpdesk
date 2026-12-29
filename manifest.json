@@ -1,0 +1,1 @@
+{ "name": "IT Helpdesk & Asset Tracker", "short_name": "IT Helpdesk", "start_url": "./", "display": "standalone", "background_color": "#F4F6FC", "theme_color": "#3B6BF5", "icons": [{ "src": "ikon.svg", "sizes": "any", "type": "image/svg+xml" }] }

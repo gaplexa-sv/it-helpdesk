@@ -142,7 +142,7 @@ var Shell = {
     side.innerHTML = '<a class="logo" href="#/' + Sesi.awal() + '"><img src="ikon.svg" alt=""><span><b>IT Helpdesk</b><small>' + esc(b.set.namaAplikasi) + '</small></span></a>' + menu.map(function (m) { return a(m); }).join('') +
       (me.role === 'Admin' ? '<div class="sec">ADMIN</div>' + a(['admin','Page Darurat','darurat']) : '') +
       '<button class="nav" data-keluar style="border:0;background:none;text-align:left">' + ik('keluar') + 'Keluar</button>' +
-      '<div class="ops"><b><span class="dot ' + (buka ? '' : 'c') + '"></span>Status: ' + esc(b.set.statusOps) + '</b><div class="kecil">Jam ' + esc(b.set.jamBuka) + '–' + esc(b.set.jamTutup) + ' ' + esc(b.set.zona) + '</div>' + (me.role === 'Admin' ? '<a class="btn sm" href="#/admin">Ubah Status</a>' : '') + '</div>';
+      '<div class="ops"><b><span class="dot ' + (buka ? '' : 'c') + '"></span>STATUS PELAYANAN: ' + esc(b.set.statusOps) + '</b><div class="kecil">Jam ' + esc(b.set.jamBuka) + '–' + esc(b.set.jamTutup) + ' ' + esc(b.set.zona) + '</div>' + (me.role === 'Admin' ? '<a class="btn sm" href="#/admin">Ubah Status</a>' : '') + '</div>';
     document.getElementById('bawah').innerHTML = menu.slice(0, 4).map(function (m) { return a(m, 1); }).join('') + '<button data-menu>' + ik('menu') + '<span>Menu</span></button>';
     document.querySelector('[data-akun]').innerHTML = '<span class="av">' + inisial(me.nama) + '</span><div><b>' + esc(me.nama) + '</b><div class="mut kecil">' + esc(me.jabatan || me.role) + '</div></div>';
     document.querySelector('#lonceng').innerHTML = ik('lonceng') + (b.badge ? '<i></i>' : '');

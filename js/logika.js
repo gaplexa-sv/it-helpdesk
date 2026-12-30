@@ -13,7 +13,14 @@ var SETELAN_AWAL = {
   namaAplikasi: 'IT Peduli Lindungi', headerJudul: 'Welcome IT Patra Bali Peduli Lindungi',
   headerTeks: 'Layanan dukungan IT cepat, terpercaya, dan responsif untuk seluruh kebutuhan teknis Anda.',
   headerGambar: '', statusOps: 'OPEN', jamBuka: '08:00', jamTutup: '17:00', zona: 'WITA', appUrl: '',
-  waAktif: 'YA', waProvider: 'fonnte', waDomain: '', waBaru: 'YA', waProgress: 'YA', waDone: 'YA', waBypass: 'YA'
+  waAktif: 'YA', waProvider: 'fonnte', waDomain: '', waBaru: 'YA', waProgress: 'YA', waDone: 'YA', waBypass: 'YA',
+  tplBaruBuka: 'Halo {nama},\nTiket Anda *{tiket}* sudah kami terima.\n— {aplikasi}',
+  tplBaruTutup: 'Halo {nama},\nTiket Anda *{tiket}* sudah kami terima.\nSaat ini status pelayanan CLOSE. Tiket akan ditangani pada jam operasional {jamBuka}–{jamTutup} {zona}.\n— {aplikasi}',
+  tplBaruTeknisi: '🔔 Tiket baru *{tiket}*\n{nama} ({departemen})\n{tipe} · {lokasi}\n{keterangan}',
+  tplProgressBuka: 'Halo {nama},\nRequest *{tiket}* sudah ditanggapi oleh {teknisi} dan sedang dikerjakan.\n— {aplikasi}',
+  tplProgressTutup: 'Halo {nama},\nRequest *{tiket}* sudah ditanggapi oleh {teknisi}. Status pelayanan saat ini CLOSE, pengerjaan dilanjutkan pada jam operasional {jamBuka}–{jamTutup} {zona}.\n— {aplikasi}',
+  tplDone: 'Halo {nama},\nPekerjaan untuk tiket *{tiket}* sudah selesai.\nBeri penilaian: {link}\n— {aplikasi}',
+  tplTes: 'Tes koneksi {aplikasi} berhasil ✅'
 };
 var STATUS_ASET = ['Aktif','Dipinjam','Rusak','Diperbaiki'];
 
@@ -104,7 +111,9 @@ function buatLogika(env) {
     return t;
   }
   aksi('tiket.saya', ['Client'], false, function (c) {
-    return db.all('Tickets').filter(function (t) { return t.clientId === c.me.id; }).sort(terbaru).map(ringkas);
+    return db.all('Tickets').filter(function (t) { return t.clientId === c.me.id; }).sort(terbaru).map(function (t) {
+      var o = ringkas(t); if (t.status === 'Done' && !+t.rating) o.sig = sigRating(t.id); return o;
+    });
   });
   aksi('tiket.list', STAF, false, function () { return db.all('Tickets').sort(terbaru).slice(0, 500).map(ringkas); });
   aksi('tiket.detail', SEMUA, false, function (c, p) {
@@ -170,7 +179,7 @@ function buatLogika(env) {
     if (g('jenis') === 'Aset') wajib(g('asetId'), 'Aset');
     u.status = 'Done'; u.tDone = env.now(); if (!t.teknisiId) { u.teknisiId = c.me.id; u.teknisiNama = c.me.nama; }
     db.update('Tickets', t.id, u); var baru = db.get('Tickets', t.id);
-    catatRiwayat(baru); notif('done', baru); return { ok: true };
+    catatRiwayat(baru); notif('done', baru, p.situs); return { ok: true };
   });
   aksi('foto.tambah', STAF, true, function (c, p) {
     var t = tiket(c, p.no);
@@ -248,7 +257,10 @@ function buatLogika(env) {
       status: pilih(p.status, STATUS_ASET, 'Status aset'), tglBeli: teks(p.tglBeli, 10), garansi: teks(p.garansi, 10), aktif: 'YA' };
     if (db.all('Assets').some(function (a) { return a.aktif !== 'TIDAK' && a.id !== p.id && String(a.serial).toLowerCase() === d.serial.toLowerCase(); })) throw galat('VALIDATION', 'Serial/kode sudah dipakai aset lain.');
     if (p.id) { if (!db.get('Assets', p.id)) throw galat('NOT_FOUND', 'Aset tidak ditemukan.'); db.update('Assets', p.id, d); return { id: p.id }; }
-    d.id = idBaru('Assets', 'AST-'); db.insert('Assets', [d]); return { id: d.id };
+    d.id = wajib(p.noAset, 'No Aset', 40);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,29}$/.test(d.id)) throw galat('VALIDATION', 'No Aset maksimal 30 karakter: huruf, angka, titik, garis (tanpa spasi).');
+    if (db.all('Assets').some(function (a) { return String(a.id).toLowerCase() === d.id.toLowerCase(); })) throw galat('VALIDATION', 'No Aset sudah dipakai (termasuk aset yang pernah dihapus).');
+    db.insert('Assets', [d]); return { id: d.id };
   });
   aksi('aset.hapus', ADMIN, true, function (c, p) { if (!db.get('Assets', p.id)) throw galat('NOT_FOUND', 'Aset tidak ditemukan.'); db.update('Assets', p.id, { aktif: 'TIDAK' }); return { ok: true }; });
 
@@ -305,9 +317,11 @@ function buatLogika(env) {
     db.update(a.t, p.id, { aktif: 'TIDAK' }); return { ok: true };
   });
   aksi('admin.set', ADMIN, true, function (c, p) {
-    var boleh = ['namaAplikasi','headerJudul','headerTeks','statusOps','jamBuka','jamTutup','zona','appUrl','waAktif','waProvider','waDomain','waBaru','waProgress','waDone','waBypass'];
+    var boleh = ['namaAplikasi','headerJudul','headerTeks','statusOps','jamBuka','jamTutup','zona','appUrl','waAktif','waProvider','waDomain','waBaru','waProgress','waDone','waBypass'].concat(Object.keys(SETELAN_AWAL).filter(function (k) { return k.indexOf('tpl') === 0; }));
     boleh.forEach(function (k) {
-      if (p[k] === undefined) return; var v = teks(p[k], 400);
+      if (p[k] === undefined) return;
+      if (k.indexOf('tpl') === 0) { setSetelan(k, teks(String(p[k]).replace(/\r\n/g, '\n'), 1000) || SETELAN_AWAL[k]); return; }   // kosong = teks bawaan
+      var v = teks(p[k], 400);
       if (k === 'statusOps') pilih(v, ['OPEN','CLOSE'], 'Status');
       if (k === 'waProvider') pilih(v, ['fonnte','wablas'], 'Provider');
       if ((k === 'appUrl' || k === 'waDomain') && v && !/^https:\/\/[^\s"'<>]+$/.test(v)) throw galat('VALIDATION', 'Alamat harus diawali https://');
@@ -328,12 +342,18 @@ function buatLogika(env) {
   aksi('admin.kategori.hapus', ADMIN, true, function (c, p) { db.update('Categories', p.id, { aktif: 'TIDAK' }); return { ok: true }; });
   aksi('admin.wa.tes', ADMIN, false, function (c, p) {
     var hp = hp62(p.noHp || c.me.noHp); if (!hp) throw galat('VALIDATION', 'Isi nomor tujuan yang valid.');
-    var s = setelan(); return env.kirimWA(s, hp, 'Tes koneksi ' + s.namaAplikasi + ' berhasil ✅');
+    var s = setelan(); return env.kirimWA(s, hp, isiPesan(s, 'tplTes', {}));
   });
 
   /* ---------- WhatsApp: hanya MENGANTRE di sini; pengiriman di luar kunci */
   function hp62(v) { var s = String(v || '').replace(/\D/g, ''); if (s.indexOf('0') === 0) s = '62' + s.slice(1); else if (s.indexOf('8') === 0) s = '62' + s; return /^62\d{8,13}$/.test(s) ? s : ''; }
-  function notif(event, t) {
+  function isiPesan(s, kunci, nilai) {
+    var v = { aplikasi: s.namaAplikasi, jamBuka: s.jamBuka, jamTutup: s.jamTutup, zona: s.zona }; for (var k in nilai) v[k] = nilai[k];
+    var pola = s[kunci] || SETELAN_AWAL[kunci];
+    if (v.link === '') pola = pola.split('\n').filter(function (b) { return b.indexOf('{link}') < 0; }).join('\n');
+    return pola.replace(/\{(\w+)\}/g, function (m, n) { return Object.prototype.hasOwnProperty.call(v, n) ? String(v[n]) : m; });
+  }
+  function notif(event, t, situs) {
     var s = setelan();
     if (s.waAktif !== 'YA') return;
     if (t.creatorRole === 'Teknisi' && s.waBypass === 'YA') return;
@@ -342,15 +362,20 @@ function buatLogika(env) {
       var no = hp62(hp); if (!no) return;
       rows.push({ id: env.uuid(), tujuan: no, nama: nama, pesan: pesan, event: event, ref: t.id, status: 'Antri', percobaan: 0, respon: '', dibuat: env.now(), dikirim: '' });
     };
-    var salam = 'Halo ' + t.namaClient + ',\n', kaki = '\n— ' + s.namaAplikasi;
+    var data = { nama: t.namaClient, tiket: t.id, teknisi: t.teknisiNama, departemen: t.departemen, tipe: t.tipe, lokasi: t.lokasi, keterangan: t.keterangan, kategori: t.kategori || t.tipe };
+    var saatIni = s.statusOps === 'CLOSE' ? 'Tutup' : 'Buka';
     if (event === 'baru') {
-      tambah(t.noHp, t.namaClient, salam + 'Tiket Anda *' + t.id + '* sudah kami terima.' + kaki);
-      db.all('Users_Teknisi').forEach(function (u) { if (u.aktif !== 'TIDAK') tambah(u.noHp, u.nama, '🔔 Tiket baru *' + t.id + '*\n' + t.namaClient + ' (' + t.departemen + ')\n' + t.tipe + ' · ' + t.lokasi + '\n' + t.keterangan); });
+      tambah(t.noHp, t.namaClient, isiPesan(s, 'tplBaru' + saatIni, data));
+      db.all('Users_Teknisi').forEach(function (u) { if (u.aktif !== 'TIDAK') tambah(u.noHp, u.nama, isiPesan(s, 'tplBaruTeknisi', data)); });
     } else if (event === 'progress') {
-      tambah(t.noHp, t.namaClient, salam + 'Request *' + t.id + '* sudah ditanggapi oleh ' + t.teknisiNama + ' dan sedang dikerjakan.' + kaki);
+      tambah(t.noHp, t.namaClient, isiPesan(s, 'tplProgress' + saatIni, data));
     } else {
-      var link = s.appUrl ? '\nBeri penilaian: ' + s.appUrl + '/#/rating?no=' + t.id + '&sig=' + sigRating(t.id) : '';
-      tambah(t.noHp, t.namaClient, salam + 'Pekerjaan untuk tiket *' + t.id + '* sudah selesai.' + link + kaki);
+      // Alamat situs dari pengaturan; bila kosong, pakai alamat aplikasi yang sedang dibuka teknisi
+      var basis = s.appUrl || (/^https:\/\/[^\s"'<>#?]+$/.test(String(situs || '')) ? String(situs).replace(/(\/index\.html)?\/*$/, '') : '');
+      data.link = basis ? basis + '/#/rating?no=' + t.id + '&sig=' + sigRating(t.id) : '';
+      var pesan = isiPesan(s, 'tplDone', data);
+      if (data.link && pesan.indexOf(data.link) < 0) pesan += '\nBeri penilaian: ' + data.link;
+      tambah(t.noHp, t.namaClient, pesan);
     }
     if (rows.length) { db.insert('AntrianNotif', rows); env.antrean(rows.length); }
   }

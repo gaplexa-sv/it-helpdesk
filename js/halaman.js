@@ -35,7 +35,7 @@ Halaman.publik = {
     var bg = /^(https:|data:image)/.test(s.headerGambar) ? ' style="background-image:linear-gradient(135deg,rgba(30,45,110,.82),rgba(80,60,170,.55)),url(\'' + esc(s.headerGambar) + '\')"' : '';
     return '<div class="pub"><div class="pubtop"><span class="baris"><img src="ikon.svg" width="36" height="36" alt="">' + esc(s.namaAplikasi) + '</span>' + pil(s.statusOps) + '</div>' +
       (DEMO ? '<p class="demo" style="margin-bottom:16px"><b>Mode demo</b> — data contoh, hanya di browser ini. Sandi semua akun: <b>demo12345</b> · admin · budi (teknisi) · rina (client)</p>' : '') +
-      '<div class="pubgrid"><div style="min-width:0"><section class="hero"' + bg + '><div class="baris"><span class="pil ' + s.statusOps + '">● ' + (buka ? 'OPEN' : 'CLOSE') + '</span><span class="kecil">Jam operasional: ' + esc(s.jamBuka) + ' – ' + esc(s.jamTutup) + ' ' + esc(s.zona) + '</span></div><h1>' + esc(s.headerJudul) + '</h1><p>' + esc(s.headerTeks) + '</p></section>' +
+      '<div class="pubgrid"><div style="min-width:0"><section class="hero"' + bg + '><div class="baris"><span class="pil ' + s.statusOps + '">● ' + (buka ? 'OPEN' : 'CLOSE') + '</span><span class="kecil"><b>STATUS PELAYANAN</b> · Jam operasional: ' + esc(s.jamBuka) + ' – ' + esc(s.jamTutup) + ' ' + esc(s.zona) + '</span></div><h1>' + esc(s.headerJudul) + '</h1><p>' + esc(s.headerTeks) + '</p></section>' +
       '<section class="card" style="margin-bottom:20px"><div class="jd"><h2>Live Queue Tiket Terbaru</h2><span class="kecil" style="color:var(--pd);font-weight:700">● Live</span></div>' +
       (x.antrean.length ? x.antrean.map(function (t) { return '<div class="item"><div class="ikonkotak">' + ik('tiket') + '</div><div class="tumbuh"><b class="potong" style="display:block">' + esc(t.no) + ' · ' + esc(t.judul) + '</b><span class="mut kecil">' + esc(t.departemen) + ' · ' + tgl(t.waktu, 1) + '</span></div>' + pil(t.status) + '</div>'; }).join('') : kosong('Belum ada tiket', 'Antrean masih kosong.')) +
       (x.total > x.antrean.length && x.antrean.length < 50 ? '<div style="text-align:center;margin-top:12px"><a class="btn sm" href="#/publik?n=' + (x.antrean.length + 10) + '">Lihat Selengkapnya</a></div>' : '') + '</section>' +
@@ -119,7 +119,7 @@ function cocok(t, q) { return !q || (t.id + ' ' + t.namaClient + ' ' + t.departe
 function tabelTiket(rows, staf) {
   if (!rows.length) return kosong('Tidak ada tiket', 'Coba ubah filter.', staf ? '' : '<a class="btn p" href="#/buat">Buat Tiket Baru</a>');
   return '<div class="tbl"><table class="susun"><thead><tr><th>No. Tiket</th>' + (staf ? '<th>Client</th>' : '') + '<th>Masalah</th><th>Tanggal</th><th>Prioritas</th><th>Status</th></tr></thead><tbody>' +
-    rows.map(function (t) { return '<tr data-buka="' + esc(t.id) + '"><td><a class="mono" href="#/eksekusi?no=' + esc(t.id) + '"><b>' + esc(t.id) + '</b></a></td>' + (staf ? '<td class="lebar">' + esc(t.namaClient) + '<div class="mut kecil">' + esc(t.departemen) + '</div></td>' : '') + '<td class="lebar">' + esc(t.kategori || t.tipe) + ' — ' + esc(t.keterangan) + '</td><td class="mut kecil">' + tgl(t.tCreate, 1) + '</td><td>' + pil(t.prioritas) + '</td><td>' + pil(t.status) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    rows.map(function (t) { return '<tr data-buka="' + esc(t.id) + '"><td><a class="mono" href="#/eksekusi?no=' + esc(t.id) + '"><b>' + esc(t.id) + '</b></a></td>' + (staf ? '<td class="lebar">' + esc(t.namaClient) + '<div class="mut kecil">' + esc(t.departemen) + '</div></td>' : '') + '<td class="lebar">' + esc(t.kategori || t.tipe) + ' — ' + esc(t.keterangan) + '</td><td class="mut kecil">' + tgl(t.tCreate, 1) + '</td><td>' + pil(t.prioritas) + '</td><td>' + pil(t.status) + (!staf && t.sig ? '<div><a class="btn sm p" href="#/rating?no=' + esc(t.id) + '&sig=' + esc(t.sig) + '">Beri Penilaian</a></div>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 function onBaris(e) { var tr = e.target.closest('tr[data-buka]'); if (tr && !e.target.closest('a,button')) location.hash = '#/eksekusi?no=' + tr.dataset.buka; }
 Halaman.tiket = {
@@ -201,6 +201,7 @@ Halaman.eksekusi = {
     var nilai = function () {
       var v = isian(form); v.no = q.no; v.asetId = String(v.asetCari || '').split(' - ')[0].trim(); delete v.asetCari;
       if (v.jenis !== 'Aset') v.asetId = ''; if (!v.metode) v.metode = '';
+      v.situs = location.origin + location.pathname;          // cadangan alamat tautan rating
       return v;
     };
     var kirim = function (aksi, tombol, pesan) {
